@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PriceClip | 商品価格・JANコード管理</title>
   <meta name="description" content="スーパーの販売価格・割引価格・容量・JANコード・商品画像をスマホカメラとAI読み取りで記録・共有する管理アプリです。">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="PriceClip">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;700&family=Outfit:wght@300;700&display=swap" rel="stylesheet">
@@ -491,6 +500,14 @@
       object-fit: cover;
     }
 
+    .product-camera-video {
+      width: 100%;
+      max-height: 340px;
+      display: block;
+      object-fit: contain;
+      background-color: #111111;
+    }
+
     .scanner-guide {
       position: absolute;
       inset: 22% 12%;
@@ -502,10 +519,35 @@
       background-color: var(--bg-sub);
       padding: 10px 12px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       font-size: 13px;
+    }
+
+    .scanner-footer-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .remember-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      font-size: 14px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .remember-checkbox {
+      width: 20px;
+      height: 20px;
+      margin: 0;
+      accent-color: var(--accent);
+      flex-shrink: 0;
     }
 
     .image-preview-wrap {
@@ -868,6 +910,10 @@
           <label class="field-label" for="pass-input">共通パスワード</label>
           <input id="pass-input" class="field-input" type="password" autocomplete="current-password" placeholder="パスワードを入力" required>
         </div>
+        <label class="remember-label" for="remember-login">
+          <input id="remember-login" class="remember-checkbox" type="checkbox" checked>
+          <span>ログイン状態を保持する（12時間）</span>
+        </label>
         <button id="login-btn" class="btn-primary" type="submit">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="20 6 9 17 4 12"></polyline>
@@ -964,7 +1010,7 @@
                     </svg>
                     写真から読取
                   </label>
-                  <input id="jan-photo-input" class="visually-hidden" type="file" accept="image/*" capture="environment">
+                  <input id="jan-photo-input" class="visually-hidden" type="file" accept="image/*">
                 </div>
                 <p class="helper-text">バーコードをカメラ枠内に映すと自動で番号が入ります。反応しない場合は写真から読取または下の欄へ直接入力してください。</p>
 
@@ -985,14 +1031,13 @@
                   商品表面を撮影（AI自動入力）
                 </h2>
                 <div class="btn-row">
-                  <label class="file-btn-label is-accent" for="product-camera-input">
+                  <button id="start-product-camera-btn" class="btn-accent-outline btn-sm" type="button">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
                       <circle cx="12" cy="13" r="4"></circle>
                     </svg>
                     表面をカメラで撮影
-                  </label>
-                  <input id="product-camera-input" class="visually-hidden" type="file" accept="image/*" capture="environment">
+                  </button>
 
                   <label class="file-btn-label" for="product-album-input">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1004,7 +1049,18 @@
                   </label>
                   <input id="product-album-input" class="visually-hidden" type="file" accept="image/*">
                 </div>
-                <p class="helper-text">表面画像をセットすると、Gemini AIが「商品名」と「サイズ（容量）」を自動で読み取ります。</p>
+                <p class="helper-text">画面内カメラでそのまま撮影（または保存済み画像を選択）すると、Gemini AIが「商品名」と「サイズ（容量）」を自動で読み取ります。</p>
+
+                <div id="product-camera-box" class="scanner-box is-hidden">
+                  <video id="product-camera-video" class="product-camera-video" playsinline muted autoplay></video>
+                  <div class="scanner-footer">
+                    <span id="product-camera-status">カメラを起動しています...</span>
+                    <div class="scanner-footer-actions">
+                      <button id="capture-product-btn" class="btn-primary btn-sm" type="button">撮影する</button>
+                      <button id="stop-product-camera-btn" class="btn-sm" type="button">閉じる</button>
+                    </div>
+                  </div>
+                </div>
 
                 <div id="ai-status-box" class="status-box is-info is-hidden" role="status">
                   <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1181,6 +1237,8 @@
       const IS_GAS = typeof google !== 'undefined' && google.script && google.script.run;
       const IS_REMOTE_API = !IS_GAS && Boolean(GAS_API_URL) && window.location.protocol !== 'file:';
       const STORAGE_KEY_PASS = 'priceclip_session_pass';
+      const STORAGE_KEY_AUTH_CACHE = 'priceclip_auth_cache_v1';
+      const AUTH_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
       const STORAGE_KEY_MOCK = 'priceclip_mock_items';
       const STORAGE_KEY_DRAFT = 'priceclip_form_draft_v1';
       const MAX_DRAFT_IMAGE_CHARS = 600000;
@@ -1195,8 +1253,10 @@
         existingFileId: '',
         keepExistingImage: false,
         scanning: false,
+        productCameraActive: false,
         isProcessingImage: false,
         mediaStream: null,
+        productStream: null,
         scanRafId: null,
         zxingReader: null,
         deleteConfirmId: ''
@@ -1207,6 +1267,7 @@
         appView: document.getElementById('app-view'),
         loginForm: document.getElementById('login-form'),
         passInput: document.getElementById('pass-input'),
+        rememberLogin: document.getElementById('remember-login'),
         loginBtn: document.getElementById('login-btn'),
         loginError: document.getElementById('login-error'),
         loginErrorText: document.getElementById('login-error-text'),
@@ -1228,8 +1289,13 @@
         scannerBox: document.getElementById('scanner-box'),
         scannerVideo: document.getElementById('scanner-video'),
         scannerStatus: document.getElementById('scanner-status'),
-        productCameraInput: document.getElementById('product-camera-input'),
+        startProductCameraBtn: document.getElementById('start-product-camera-btn'),
         productAlbumInput: document.getElementById('product-album-input'),
+        productCameraBox: document.getElementById('product-camera-box'),
+        productCameraVideo: document.getElementById('product-camera-video'),
+        productCameraStatus: document.getElementById('product-camera-status'),
+        captureProductBtn: document.getElementById('capture-product-btn'),
+        stopProductCameraBtn: document.getElementById('stop-product-camera-btn'),
         aiStatusBox: document.getElementById('ai-status-box'),
         aiStatusText: document.getElementById('ai-status-text'),
         imagePreviewWrap: document.getElementById('image-preview-wrap'),
@@ -1271,10 +1337,46 @@
         el.inputDate.value = getTodayStr();
         bindEvents();
 
-        const savedPass = sessionStorage.getItem(STORAGE_KEY_PASS);
+        const savedPass = loadSavedAuthPass();
         if (savedPass) {
           attemptLogin(savedPass, true);
         }
+      }
+
+      function saveAuthPass(pass, remember) {
+        try { sessionStorage.setItem(STORAGE_KEY_PASS, pass); } catch (e) {}
+        try {
+          if (remember) {
+            localStorage.setItem(STORAGE_KEY_AUTH_CACHE, JSON.stringify({
+              pass: pass,
+              expiresAt: Date.now() + AUTH_CACHE_TTL_MS
+            }));
+          } else {
+            localStorage.removeItem(STORAGE_KEY_AUTH_CACHE);
+          }
+        } catch (e) {}
+      }
+
+      function loadSavedAuthPass() {
+        try {
+          const sPass = sessionStorage.getItem(STORAGE_KEY_PASS);
+          if (sPass) return sPass;
+        } catch (e) {}
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_AUTH_CACHE);
+          if (!raw) return '';
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.pass && parsed.expiresAt && Date.now() < parsed.expiresAt) {
+            return String(parsed.pass);
+          }
+          localStorage.removeItem(STORAGE_KEY_AUTH_CACHE);
+        } catch (e) {}
+        return '';
+      }
+
+      function clearSavedAuthPass() {
+        try { sessionStorage.removeItem(STORAGE_KEY_PASS); } catch (e) {}
+        try { localStorage.removeItem(STORAGE_KEY_AUTH_CACHE); } catch (e) {}
       }
 
       function bindEvents() {
@@ -1301,7 +1403,9 @@
         el.stopScanBtn.addEventListener('click', stopBarcodeScanner);
         el.janPhotoInput.addEventListener('change', handleJanPhotoSelect);
 
-        el.productCameraInput.addEventListener('change', handleProductImageSelect);
+        el.startProductCameraBtn.addEventListener('click', startProductCamera);
+        el.captureProductBtn.addEventListener('click', captureProductPhoto);
+        el.stopProductCameraBtn.addEventListener('click', stopProductCamera);
         el.productAlbumInput.addEventListener('change', handleProductImageSelect);
         el.reanalyzeBtn.addEventListener('click', runAiAnalysis);
         el.removeImageBtn.addEventListener('click', function () {
@@ -1551,7 +1655,8 @@
           const res = await callGas('loginCheck', pass);
           if (res && res.ok) {
             state.pass = pass;
-            sessionStorage.setItem(STORAGE_KEY_PASS, pass);
+            const shouldRemember = isAuto ? Boolean(loadSavedAuthPass()) : Boolean(el.rememberLogin && el.rememberLogin.checked);
+            saveAuthPass(pass, shouldRemember);
             state.items = Array.isArray(res.items) ? res.items : [];
             el.loginView.classList.add('is-hidden');
             el.appView.classList.remove('is-hidden');
@@ -1562,7 +1667,7 @@
               showStatus('入力途中の下書きを復元しました。', 'info');
             }
           } else {
-            sessionStorage.removeItem(STORAGE_KEY_PASS);
+            clearSavedAuthPass();
             if (!isAuto) {
               el.loginErrorText.textContent = (res && res.error) ? res.error : 'パスワードが一致しません。';
               el.loginError.classList.remove('is-hidden');
@@ -1578,9 +1683,10 @@
 
       function handleLogout() {
         stopBarcodeScanner();
+        stopProductCamera();
         state.pass = '';
         state.items = [];
-        sessionStorage.removeItem(STORAGE_KEY_PASS);
+        clearSavedAuthPass();
         resetForm(false);
         el.appView.classList.add('is-hidden');
         el.loginView.classList.remove('is-hidden');
@@ -1597,6 +1703,7 @@
           el.sectionList.classList.add('is-hidden');
         } else {
           stopBarcodeScanner();
+          stopProductCamera();
           el.tabList.classList.add('is-active');
           el.tabRegister.classList.remove('is-active');
           el.sectionList.classList.remove('is-hidden');
@@ -1608,6 +1715,7 @@
       // ===== JANコード（カメラかざし読み取り） =====
       async function startBarcodeScanner() {
         if (state.scanning) return;
+        stopProductCamera();
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           showStatus('この端末またはブラウザ設定ではライブカメラを起動できません。「写真から読取」または手入力をご利用ください。', 'error');
           return;
@@ -1744,12 +1852,119 @@
         }
       }
 
-      // ===== 商品表面撮影＆省メモリ圧縮＆Gemini AI読み取り =====
+      // ===== 商品表面撮影（画面内カメラ）＆省メモリ圧縮＆Gemini AI読み取り =====
+      async function startProductCamera() {
+        if (state.productCameraActive) return;
+        stopBarcodeScanner();
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showAiStatus('この環境では画面内カメラを起動できません。「画像を選択」から写真をお選びください。', true);
+          return;
+        }
+
+        hideAiStatus();
+        el.productCameraBox.classList.remove('is-hidden');
+        el.productCameraStatus.textContent = 'カメラを起動しています...';
+        el.captureProductBtn.disabled = true;
+        state.productCameraActive = true;
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          if (!state.productCameraActive) {
+            stream.getTracks().forEach(function (track) { track.stop(); });
+            return;
+          }
+          state.productStream = stream;
+          el.productCameraVideo.srcObject = stream;
+          await el.productCameraVideo.play();
+          el.productCameraStatus.textContent = '商品を映して「撮影する」を押してください';
+          el.captureProductBtn.disabled = false;
+        } catch (err) {
+          stopProductCamera();
+          showAiStatus('カメラの起動に失敗しました（カメラ許可が拒否されているか未対応環境です）。「画像を選択」から写真を選ぶこともできます。', true);
+        }
+      }
+
+      function stopProductCamera() {
+        state.productCameraActive = false;
+        if (state.productStream) {
+          state.productStream.getTracks().forEach(function (track) { track.stop(); });
+          state.productStream = null;
+        }
+        el.productCameraVideo.srcObject = null;
+        el.productCameraBox.classList.add('is-hidden');
+        el.captureProductBtn.disabled = false;
+      }
+
+      async function captureProductPhoto() {
+        if (!state.productCameraActive || state.isProcessingImage) return;
+        const video = el.productCameraVideo;
+        const vw = video.videoWidth || 0;
+        const vh = video.videoHeight || 0;
+        if (!vw || !vh) {
+          showAiStatus('カメラ映像の準備中です。1秒ほど待ってからもう一度「撮影する」を押してください。', true);
+          return;
+        }
+
+        state.isProcessingImage = true;
+        el.captureProductBtn.disabled = true;
+        showAiStatus('画像を保存・最適化しています...', false);
+
+        const canvas = document.createElement('canvas');
+        try {
+          const maxSide = 1024;
+          let w = vw;
+          let h = vh;
+          if (w > maxSide || h > maxSide) {
+            if (w >= h) {
+              h = Math.max(1, Math.round((h * maxSide) / w));
+              w = maxSide;
+            } else {
+              w = Math.max(1, Math.round((w * maxSide) / h));
+              h = maxSide;
+            }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            throw new Error('描画コンテキストを取得できませんでした。');
+          }
+          ctx.drawImage(video, 0, 0, w, h);
+          stopProductCamera();
+
+          const blob = await canvasToJpegBlob(canvas, 0.80);
+          const dataUrl = await blobToDataUrl(blob);
+          const base64 = dataUrl.split(',')[1] || '';
+
+          state.pendingImageBase64 = base64;
+          state.pendingImageMime = 'image/jpeg';
+          state.keepExistingImage = false;
+
+          el.imagePreview.src = dataUrl;
+          el.imagePreviewWrap.classList.remove('is-hidden');
+          el.reanalyzeBtn.classList.remove('is-hidden');
+          saveDraft();
+
+          await runAiAnalysis();
+        } catch (err) {
+          showAiStatus('撮影画像の処理に失敗しました：' + (err.message || err), true);
+        } finally {
+          canvas.width = 0;
+          canvas.height = 0;
+          state.isProcessingImage = false;
+        }
+      }
+
       async function handleProductImageSelect(e) {
         const file = e.target.files && e.target.files[0];
         e.target.value = '';
         if (!file || state.isProcessingImage) return;
 
+        stopProductCamera();
         state.isProcessingImage = true;
         showAiStatus('画像を省メモリサイズへ最適化しています...', false);
         try {
@@ -2073,6 +2288,7 @@
 
       function resetForm(shouldClearDraft) {
         stopBarcodeScanner();
+        stopProductCamera();
         el.productForm.reset();
         el.editId.value = '';
         el.inputDate.value = getTodayStr();
