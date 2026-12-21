@@ -435,6 +435,13 @@
       border-color: var(--accent);
     }
 
+    html.is-android input[list]::-webkit-calendar-picker-indicator {
+      display: none !important;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
     .field-row-2 {
       display: grid;
       grid-template-columns: 1fr;
@@ -1334,6 +1341,9 @@
 
       // ===== 初期化 =====
       function init() {
+        if (/Android/i.test(navigator.userAgent || '')) {
+          document.documentElement.classList.add('is-android');
+        }
         if (IS_GAS) {
           el.modeBadge.textContent = 'GAS共有';
         } else if (IS_REMOTE_API) {
