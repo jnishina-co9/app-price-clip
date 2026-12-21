@@ -664,6 +664,21 @@
       font-weight: 700;
     }
 
+    .tag-category {
+      border: 1px solid var(--accent);
+      background-color: var(--accent-bg);
+      color: var(--accent);
+      padding: 1px 7px;
+      font-weight: 700;
+    }
+
+    .tag-category.is-empty {
+      border-color: var(--line);
+      background-color: var(--bg);
+      color: var(--text-sub);
+      font-weight: 300;
+    }
+
     .tag-date {
       color: var(--text-sub);
       padding: 2px 0;
@@ -819,7 +834,7 @@
       }
 
       .filter-panel {
-        grid-template-columns: 2fr 1fr 1fr;
+        grid-template-columns: 1fr 1fr;
       }
 
       .items-grid {
@@ -857,6 +872,10 @@
       .form-layout {
         grid-template-columns: 5fr 7fr;
         align-items: start;
+      }
+
+      .filter-panel {
+        grid-template-columns: 2fr 1fr 1fr 1fr;
       }
 
       .items-grid {
@@ -1089,9 +1108,18 @@
                       店舗名
                       <span class="required-mark">必須</span>
                     </label>
-                    <input id="input-store" class="field-input" type="text" list="store-suggestions" placeholder="例：スーパーA" required>
+                    <input id="input-store" class="field-input" type="text" list="store-suggestions" value="ザグザグ" placeholder="例：ザグザグ" required>
                     <datalist id="store-suggestions"></datalist>
                   </div>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="input-category">
+                    カテゴリ
+                    <span class="required-mark">必須</span>
+                  </label>
+                  <input id="input-category" class="field-input" type="text" list="category-suggestions" placeholder="選択または自由入力（例：食品・日用品・母用）" required>
+                  <datalist id="category-suggestions"></datalist>
                 </div>
 
                 <div class="field-group">
@@ -1164,12 +1192,18 @@
           <div class="filter-panel">
             <div>
               <label class="visually-hidden" for="search-keyword">キーワード検索</label>
-              <input id="search-keyword" class="field-input" type="search" placeholder="商品名・JANコード・メモで検索">
+              <input id="search-keyword" class="field-input" type="search" placeholder="商品名・カテゴリ・JAN・メモで検索">
             </div>
             <div>
               <label class="visually-hidden" for="filter-store">店舗で絞り込み</label>
               <select id="filter-store" class="field-select">
                 <option value="">すべての店舗</option>
+              </select>
+            </div>
+            <div>
+              <label class="visually-hidden" for="filter-category">カテゴリで絞り込み</label>
+              <select id="filter-category" class="field-select">
+                <option value="">すべてのカテゴリ</option>
               </select>
             </div>
             <div>
@@ -1217,6 +1251,8 @@
       const STORAGE_KEY_MOCK = 'priceclip_mock_items';
       const STORAGE_KEY_DRAFT = 'priceclip_form_draft_v1';
       const MAX_DRAFT_IMAGE_CHARS = 600000;
+      const DEFAULT_STORE_NAME = 'ザグザグ';
+      const DEFAULT_CATEGORIES = ['食品', '日用品', '化粧品', '母用', '父用'];
 
       const state = {
         pass: '',
@@ -1274,6 +1310,8 @@
         inputDate: document.getElementById('input-date'),
         inputStore: document.getElementById('input-store'),
         storeSuggestions: document.getElementById('store-suggestions'),
+        inputCategory: document.getElementById('input-category'),
+        categorySuggestions: document.getElementById('category-suggestions'),
         inputName: document.getElementById('input-name'),
         inputSize: document.getElementById('input-size'),
         inputJan: document.getElementById('input-jan'),
@@ -1286,6 +1324,7 @@
         refreshListBtn: document.getElementById('refresh-list-btn'),
         searchKeyword: document.getElementById('search-keyword'),
         filterStore: document.getElementById('filter-store'),
+        filterCategory: document.getElementById('filter-category'),
         sortOrder: document.getElementById('sort-order'),
         filteredCountText: document.getElementById('filtered-count-text'),
         itemsGrid: document.getElementById('items-grid'),
@@ -1303,6 +1342,7 @@
           el.modeBadge.textContent = 'ローカル試用モード';
         }
         el.inputDate.value = getTodayStr();
+        el.inputStore.value = DEFAULT_STORE_NAME;
         bindEvents();
 
         const savedPass = loadSavedAuthPass();
@@ -1383,6 +1423,7 @@
         [
           el.inputDate,
           el.inputStore,
+          el.inputCategory,
           el.inputName,
           el.inputSize,
           el.inputJan,
@@ -1407,6 +1448,7 @@
         el.refreshListBtn.addEventListener('click', fetchItems);
         el.searchKeyword.addEventListener('input', renderItems);
         el.filterStore.addEventListener('change', renderItems);
+        el.filterCategory.addEventListener('change', renderItems);
         el.sortOrder.addEventListener('change', renderItems);
 
         el.backToTopBtn.addEventListener('click', function () {
@@ -1552,6 +1594,7 @@
               list[idx] = Object.assign({}, list[idx], {
                 registeredAt: data.registeredAt,
                 storeName: data.storeName,
+                category: data.category,
                 productName: data.productName,
                 price: Number(data.price),
                 discountPrice: data.discountPrice === '' ? '' : Number(data.discountPrice),
@@ -1567,6 +1610,7 @@
               id: 'mock-' + Date.now(),
               registeredAt: data.registeredAt,
               storeName: data.storeName,
+              category: data.category,
               productName: data.productName,
               price: Number(data.price),
               discountPrice: data.discountPrice === '' ? '' : Number(data.discountPrice),
@@ -1599,7 +1643,8 @@
           {
             id: 'sample-1',
             registeredAt: getTodayStr(),
-            storeName: 'スーパーA',
+            storeName: 'ザグザグ',
+            category: '食品',
             productName: '特選まろやか牛乳（サンプル）',
             price: 258,
             discountPrice: 198,
@@ -1627,7 +1672,7 @@
             el.loginView.classList.add('is-hidden');
             el.appView.classList.remove('is-hidden');
             el.passInput.value = '';
-            refreshStoreOptions();
+            refreshFilterOptions();
             renderItems();
             if (restoreDraft(false)) {
               showStatus('入力途中の下書きを復元しました。', 'info');
@@ -1994,8 +2039,10 @@
       // ===== 下書き自動保存・復元（新規登録用） =====
       function hasMeaningfulDraftData(draft) {
         if (!draft) return false;
+        const customStore = draft.storeName && String(draft.storeName).trim() && String(draft.storeName).trim() !== DEFAULT_STORE_NAME;
         return Boolean(
-          draft.storeName ||
+          customStore ||
+          draft.category ||
           draft.productName ||
           draft.size ||
           draft.janCode ||
@@ -2013,6 +2060,7 @@
         const baseDraft = {
           registeredAt: el.inputDate.value || getTodayStr(),
           storeName: el.inputStore.value,
+          category: el.inputCategory.value,
           productName: el.inputName.value,
           size: el.inputSize.value,
           janCode: el.inputJan.value,
@@ -2054,7 +2102,8 @@
           if (!hasMeaningfulDraftData(draft)) return false;
 
           el.inputDate.value = draft.registeredAt || getTodayStr();
-          el.inputStore.value = draft.storeName || '';
+          el.inputStore.value = draft.storeName || DEFAULT_STORE_NAME;
+          el.inputCategory.value = draft.category || '';
           el.inputName.value = draft.productName || '';
           el.inputSize.value = draft.size || '';
           el.inputJan.value = draft.janCode || '';
@@ -2095,6 +2144,7 @@
           id: el.editId.value.trim(),
           registeredAt: el.inputDate.value,
           storeName: el.inputStore.value.trim(),
+          category: el.inputCategory.value.trim(),
           productName: el.inputName.value.trim(),
           size: el.inputSize.value.trim(),
           janCode: normalizedJan,
@@ -2107,8 +2157,8 @@
           existingFileId: state.existingFileId
         };
 
-        if (!payload.registeredAt || !payload.storeName || !payload.productName || payload.price === '') {
-          showStatus('必須項目（登録日・店舗名・商品名・販売価格）を入力してください。', 'error');
+        if (!payload.registeredAt || !payload.storeName || !payload.category || !payload.productName || payload.price === '') {
+          showStatus('必須項目（登録日・店舗名・カテゴリ・商品名・販売価格）を入力してください。', 'error');
           return;
         }
 
@@ -2124,7 +2174,7 @@
             if (isEdit) {
               restoreDraft(true);
             }
-            refreshStoreOptions();
+            refreshFilterOptions();
             renderItems();
             showStatus(isEdit ? '商品情報を更新しました。' : '商品を登録しました！続けて次の商品を登録できます。', 'success');
             if (isEdit) {
@@ -2147,6 +2197,8 @@
         el.productForm.reset();
         el.editId.value = '';
         el.inputDate.value = getTodayStr();
+        el.inputStore.value = DEFAULT_STORE_NAME;
+        el.inputCategory.value = '';
         state.existingFileId = '';
         clearImageSelection();
         if (shouldClearDraft) {
@@ -2161,7 +2213,8 @@
         resetForm(false);
         el.editId.value = item.id;
         el.inputDate.value = item.registeredAt || getTodayStr();
-        el.inputStore.value = item.storeName || '';
+        el.inputStore.value = item.storeName || DEFAULT_STORE_NAME;
+        el.inputCategory.value = item.category || '';
         el.inputName.value = item.productName || '';
         el.inputSize.value = item.size || '';
         el.inputJan.value = item.janCode || '';
@@ -2192,7 +2245,7 @@
           const res = await callGas('getItems', state.pass);
           if (res && res.ok) {
             state.items = Array.isArray(res.items) ? res.items : [];
-            refreshStoreOptions();
+            refreshFilterOptions();
             renderItems();
             showStatus('最新の一覧を取得しました。', 'info');
           } else {
@@ -2211,7 +2264,7 @@
           if (res && res.ok) {
             state.items = Array.isArray(res.items) ? res.items : [];
             state.deleteConfirmId = '';
-            refreshStoreOptions();
+            refreshFilterOptions();
             renderItems();
             showStatus('商品を削除しました。', 'success');
           } else {
@@ -2222,12 +2275,12 @@
         }
       }
 
-      function refreshStoreOptions() {
-        const stores = Array.from(new Set(state.items.map(function (item) {
+      function refreshFilterOptions() {
+        const stores = Array.from(new Set([DEFAULT_STORE_NAME].concat(state.items.map(function (item) {
           return (item.storeName || '').trim();
-        }).filter(Boolean))).sort();
+        }).filter(Boolean)))).sort();
 
-        const currentFilter = el.filterStore.value;
+        const currentStoreFilter = el.filterStore.value;
         el.filterStore.innerHTML = '<option value="">すべての店舗</option>';
         el.storeSuggestions.innerHTML = '';
 
@@ -2242,8 +2295,44 @@
           el.storeSuggestions.appendChild(dlOpt);
         });
 
-        if (stores.includes(currentFilter)) {
-          el.filterStore.value = currentFilter;
+        if (stores.includes(currentStoreFilter)) {
+          el.filterStore.value = currentStoreFilter;
+        }
+
+        const extraCategories = Array.from(new Set(state.items.map(function (item) {
+          return (item.category || '').trim();
+        }).filter(function (cat) {
+          return cat && !DEFAULT_CATEGORIES.includes(cat);
+        }))).sort();
+        const categories = DEFAULT_CATEGORIES.concat(extraCategories);
+        const hasUncategorized = state.items.some(function (item) {
+          return !(item.category || '').trim();
+        });
+
+        const currentCategoryFilter = el.filterCategory.value;
+        el.filterCategory.innerHTML = '<option value="">すべてのカテゴリ</option>';
+        el.categorySuggestions.innerHTML = '';
+
+        categories.forEach(function (cat) {
+          const opt = document.createElement('option');
+          opt.value = cat;
+          opt.textContent = cat;
+          el.filterCategory.appendChild(opt);
+
+          const dlOpt = document.createElement('option');
+          dlOpt.value = cat;
+          el.categorySuggestions.appendChild(dlOpt);
+        });
+
+        if (hasUncategorized) {
+          const uncatOpt = document.createElement('option');
+          uncatOpt.value = '__UNCATEGORIZED__';
+          uncatOpt.textContent = '未分類';
+          el.filterCategory.appendChild(uncatOpt);
+        }
+
+        if (categories.includes(currentCategoryFilter) || (hasUncategorized && currentCategoryFilter === '__UNCATEGORIZED__')) {
+          el.filterCategory.value = currentCategoryFilter;
         }
       }
 
@@ -2252,14 +2341,21 @@
 
         const keyword = el.searchKeyword.value.trim().toLowerCase();
         const storeFilter = el.filterStore.value;
+        const categoryFilter = el.filterCategory.value;
         const sort = el.sortOrder.value;
 
         let filtered = state.items.filter(function (item) {
           if (storeFilter && item.storeName !== storeFilter) return false;
+          if (categoryFilter === '__UNCATEGORIZED__') {
+            if ((item.category || '').trim()) return false;
+          } else if (categoryFilter && (item.category || '').trim() !== categoryFilter) {
+            return false;
+          }
           if (!keyword) return true;
           const haystack = [
             item.productName,
             item.storeName,
+            item.category,
             item.janCode,
             item.size,
             item.memo
@@ -2343,10 +2439,15 @@
         const storeSpan = document.createElement('span');
         storeSpan.className = 'tag-store';
         storeSpan.textContent = item.storeName || '店舗未設定';
+        const categorySpan = document.createElement('span');
+        const catText = (item.category || '').trim();
+        categorySpan.className = 'tag-category' + (catText ? '' : ' is-empty');
+        categorySpan.textContent = catText || '未分類';
         const dateSpan = document.createElement('span');
         dateSpan.className = 'tag-date';
         dateSpan.textContent = item.registeredAt || '';
         tags.appendChild(storeSpan);
+        tags.appendChild(categorySpan);
         tags.appendChild(dateSpan);
 
         const title = document.createElement('h3');
