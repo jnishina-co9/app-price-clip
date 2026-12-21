@@ -1,0 +1,14 @@
+# Markdownドキュメント一式（設定メモ・履歴など）
+*.md
+
+# GAS スクリプトIDを含む設定ファイル
+.clasp.json
+
+# GASバックエンド・設定ファイル（GitHub公開から除外し、index.htmlのみ公開）
+Code.gs
+appsscript.json
+.claspignore
+
+# 環境変数ファイル（予防除外）
+.env
+.env.*
