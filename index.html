@@ -618,11 +618,18 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      transition: border-color 0.15s ease;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
     }
 
     .item-card:hover {
-      border-color: var(--line-strong);
+      border-color: var(--accent);
+    }
+
+    .item-card:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -1px;
+      border-color: var(--accent);
     }
 
     .item-top {
@@ -734,7 +741,6 @@
       font-family: var(--font-en);
       font-size: 14px;
       color: var(--text-sub);
-      text-decoration: line-through;
     }
 
     .price-label {
@@ -760,16 +766,82 @@
       word-break: break-word;
     }
 
-    .item-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: auto;
-      padding-top: 4px;
+    .detail-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
     }
 
-    .item-actions > button {
-      flex: 1 1 0;
+    .detail-image-box {
+      width: 100%;
+      min-height: 200px;
+      max-height: 320px;
+      border: 1px solid var(--line);
+      background-color: var(--bg-sub);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      color: var(--text-sub);
+    }
+
+    .detail-image {
+      width: 100%;
+      height: auto;
+      max-height: 320px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .detail-main {
+      min-width: 0;
+    }
+
+    .detail-title {
+      margin: 0 0 10px 0;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .detail-meta-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 14px;
+      font-size: 14px;
+    }
+
+    .detail-meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .detail-meta-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+
+    .detail-meta-value {
+      color: var(--text);
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .detail-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+    }
+
+    .detail-actions > button {
+      flex: 1 1 140px;
     }
 
     .empty-state {
@@ -846,6 +918,12 @@
 
       .items-grid {
         grid-template-columns: repeat(2, 1fr);
+      }
+
+      .detail-layout {
+        grid-template-columns: 280px 1fr;
+        gap: 24px;
+        align-items: start;
       }
 
       .nav-bar {
@@ -1231,6 +1309,21 @@
           <div id="items-grid" class="items-grid"></div>
           <div id="empty-state" class="empty-state is-hidden">条件に一致する商品はまだ登録されていません。</div>
         </section>
+
+        <!-- ===== 商品詳細セクション ===== -->
+        <section id="section-detail" class="is-hidden" aria-labelledby="detail-heading">
+          <div class="page-heading">
+            <span id="detail-heading">商品詳細</span>
+            <button id="detail-back-btn" class="btn-sm" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+              </svg>
+              一覧へ戻る
+            </button>
+          </div>
+          <div id="detail-content"></div>
+        </section>
       </div>
     </main>
 
@@ -1275,6 +1368,7 @@
         mediaStream: null,
         scanRafId: null,
         zxingReader: null,
+        detailItemId: '',
         deleteConfirmId: ''
       };
 
@@ -1336,6 +1430,9 @@
         filteredCountText: document.getElementById('filtered-count-text'),
         itemsGrid: document.getElementById('items-grid'),
         emptyState: document.getElementById('empty-state'),
+        sectionDetail: document.getElementById('section-detail'),
+        detailBackBtn: document.getElementById('detail-back-btn'),
+        detailContent: document.getElementById('detail-content'),
         backToTopBtn: document.getElementById('back-to-top-btn')
       };
 
@@ -1456,6 +1553,7 @@
 
         el.productForm.addEventListener('submit', handleFormSubmit);
         el.refreshListBtn.addEventListener('click', fetchItems);
+        el.detailBackBtn.addEventListener('click', function () { switchTab('list'); });
         el.searchKeyword.addEventListener('input', renderItems);
         el.filterStore.addEventListener('change', renderItems);
         el.filterCategory.addEventListener('change', renderItems);
@@ -1706,6 +1804,8 @@
         stopBarcodeScanner();
         state.pass = '';
         state.items = [];
+        state.detailItemId = '';
+        state.deleteConfirmId = '';
         clearSavedAuthPass();
         resetForm(false);
         el.appView.classList.add('is-hidden');
@@ -1717,16 +1817,29 @@
         state.activeTab = tab;
         hideStatus();
         if (tab === 'register') {
+          state.detailItemId = '';
+          state.deleteConfirmId = '';
           el.tabRegister.classList.add('is-active');
           el.tabList.classList.remove('is-active');
           el.sectionRegister.classList.remove('is-hidden');
           el.sectionList.classList.add('is-hidden');
+          el.sectionDetail.classList.add('is-hidden');
+        } else if (tab === 'detail') {
+          stopBarcodeScanner();
+          el.tabList.classList.add('is-active');
+          el.tabRegister.classList.remove('is-active');
+          el.sectionRegister.classList.add('is-hidden');
+          el.sectionList.classList.add('is-hidden');
+          el.sectionDetail.classList.remove('is-hidden');
         } else {
           stopBarcodeScanner();
+          state.detailItemId = '';
+          state.deleteConfirmId = '';
           el.tabList.classList.add('is-active');
           el.tabRegister.classList.remove('is-active');
           el.sectionList.classList.remove('is-hidden');
           el.sectionRegister.classList.add('is-hidden');
+          el.sectionDetail.classList.add('is-hidden');
           renderItems();
         }
       }
@@ -2274,8 +2387,9 @@
           if (res && res.ok) {
             state.items = Array.isArray(res.items) ? res.items : [];
             state.deleteConfirmId = '';
+            state.detailItemId = '';
             refreshFilterOptions();
-            renderItems();
+            switchTab('list');
             showStatus('商品を削除しました。', 'success');
           } else {
             showStatus('削除に失敗しました：' + ((res && res.error) || ''), 'error');
@@ -2413,37 +2527,30 @@
         return '¥' + num.toLocaleString('ja-JP');
       }
 
-      function createItemCard(item) {
-        const card = document.createElement('article');
-        card.className = 'item-card';
-
-        // 上段：サムネイル＋基本情報
-        const top = document.createElement('div');
-        top.className = 'item-top';
-
-        const thumbBox = document.createElement('div');
-        thumbBox.className = 'item-thumb-box';
+      function createItemImageBox(item, boxClass, imgClass, sizePx) {
+        const box = document.createElement('div');
+        box.className = boxClass;
         const placeholderSvg = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
         if (item.imageUrl) {
           const img = document.createElement('img');
-          img.className = 'item-thumb';
+          img.className = imgClass;
           img.src = item.imageUrl;
           img.alt = (item.productName || '商品') + 'の画像';
-          img.width = 88;
-          img.height = 88;
+          img.width = sizePx;
+          img.height = sizePx;
           img.loading = 'lazy';
           img.referrerPolicy = 'no-referrer';
           img.addEventListener('error', function () {
-            thumbBox.innerHTML = placeholderSvg;
+            box.innerHTML = placeholderSvg;
           });
-          thumbBox.appendChild(img);
+          box.appendChild(img);
         } else {
-          thumbBox.innerHTML = placeholderSvg;
+          box.innerHTML = placeholderSvg;
         }
+        return box;
+      }
 
-        const main = document.createElement('div');
-        main.className = 'item-main';
-
+      function createItemTags(item) {
         const tags = document.createElement('div');
         tags.className = 'item-tags';
         const storeSpan = document.createElement('span');
@@ -2459,24 +2566,10 @@
         tags.appendChild(storeSpan);
         tags.appendChild(categorySpan);
         tags.appendChild(dateSpan);
+        return tags;
+      }
 
-        const title = document.createElement('h3');
-        title.className = 'item-title';
-        title.textContent = item.productName || '名称未設定';
-
-        const size = document.createElement('p');
-        size.className = 'item-size';
-        size.textContent = item.size ? ('容量・サイズ：' + item.size) : '容量・サイズ：未入力';
-
-        main.appendChild(tags);
-        main.appendChild(title);
-        main.appendChild(size);
-
-        top.appendChild(thumbBox);
-        top.appendChild(main);
-        card.appendChild(top);
-
-        // 価格行
+      function createPriceRow(item) {
         const priceRow = document.createElement('div');
         priceRow.className = 'item-price-row';
         const hasDiscount = item.discountPrice !== '' && item.discountPrice !== null && item.discountPrice !== undefined;
@@ -2500,7 +2593,53 @@
           price.textContent = formatYen(item.price);
           priceRow.appendChild(price);
         }
-        card.appendChild(priceRow);
+        return priceRow;
+      }
+
+      function createItemCard(item) {
+        const card = document.createElement('article');
+        card.className = 'item-card';
+        card.tabIndex = 0;
+        card.setAttribute('role', 'button');
+        card.setAttribute('aria-label', (item.productName || '名称未設定') + 'の詳細を開く');
+
+        card.addEventListener('click', function () {
+          openItemDetail(item.id);
+        });
+        card.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openItemDetail(item.id);
+          }
+        });
+
+        // 上段：サムネイル＋基本情報
+        const top = document.createElement('div');
+        top.className = 'item-top';
+
+        const thumbBox = createItemImageBox(item, 'item-thumb-box', 'item-thumb', 88);
+
+        const main = document.createElement('div');
+        main.className = 'item-main';
+
+        const title = document.createElement('h3');
+        title.className = 'item-title';
+        title.textContent = item.productName || '名称未設定';
+
+        const size = document.createElement('p');
+        size.className = 'item-size';
+        size.textContent = item.size ? ('容量・サイズ：' + item.size) : '容量・サイズ：未入力';
+
+        main.appendChild(createItemTags(item));
+        main.appendChild(title);
+        main.appendChild(size);
+
+        top.appendChild(thumbBox);
+        top.appendChild(main);
+        card.appendChild(top);
+
+        // 価格行
+        card.appendChild(createPriceRow(item));
 
         // 詳細（JAN・メモ）
         const details = document.createElement('div');
@@ -2518,14 +2657,70 @@
         }
         card.appendChild(details);
 
-        // アクション行
+        return card;
+      }
+
+      function openItemDetail(itemId) {
+        const item = state.items.find(function (x) { return x.id === itemId; });
+        if (!item) return;
+        state.detailItemId = item.id;
+        state.deleteConfirmId = '';
+        renderItemDetail(item);
+        switchTab('detail');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function createDetailMetaItem(labelText, valueText, isEnNum) {
+        const row = document.createElement('div');
+        row.className = 'detail-meta-item';
+        const label = document.createElement('span');
+        label.className = 'detail-meta-label';
+        label.textContent = labelText;
+        const value = document.createElement('span');
+        value.className = 'detail-meta-value' + (isEnNum ? ' en-num' : '');
+        value.textContent = valueText;
+        row.appendChild(label);
+        row.appendChild(value);
+        return row;
+      }
+
+      function renderItemDetail(item) {
+        el.detailContent.innerHTML = '';
+
+        const panel = document.createElement('article');
+        panel.className = 'panel';
+
+        const layout = document.createElement('div');
+        layout.className = 'detail-layout';
+
+        layout.appendChild(createItemImageBox(item, 'detail-image-box', 'detail-image', 320));
+
+        const main = document.createElement('div');
+        main.className = 'detail-main';
+
+        main.appendChild(createItemTags(item));
+
+        const title = document.createElement('h2');
+        title.className = 'detail-title';
+        title.textContent = item.productName || '名称未設定';
+        main.appendChild(title);
+
+        main.appendChild(createPriceRow(item));
+
+        const metaList = document.createElement('div');
+        metaList.className = 'detail-meta-list';
+        metaList.appendChild(createDetailMetaItem('容量・サイズ', item.size || '未入力', false));
+        metaList.appendChild(createDetailMetaItem('JANコード', item.janCode || '未登録', true));
+        metaList.appendChild(createDetailMetaItem('メモ', item.memo || 'なし', false));
+        main.appendChild(metaList);
+
         const actions = document.createElement('div');
-        actions.className = 'item-actions';
+        actions.className = 'detail-actions';
 
         if (state.deleteConfirmId === item.id) {
           const confirmBtn = document.createElement('button');
           confirmBtn.type = 'button';
-          confirmBtn.className = 'btn-danger-solid btn-sm';
+          confirmBtn.className = 'btn-danger-solid';
           confirmBtn.textContent = '本当に削除する';
           confirmBtn.addEventListener('click', function () {
             confirmBtn.disabled = true;
@@ -2534,11 +2729,10 @@
 
           const cancelBtn = document.createElement('button');
           cancelBtn.type = 'button';
-          cancelBtn.className = 'btn-sm';
           cancelBtn.textContent = 'キャンセル';
           cancelBtn.addEventListener('click', function () {
             state.deleteConfirmId = '';
-            renderItems();
+            renderItemDetail(item);
           });
 
           actions.appendChild(confirmBtn);
@@ -2546,25 +2740,27 @@
         } else {
           const editBtn = document.createElement('button');
           editBtn.type = 'button';
-          editBtn.className = 'btn-sm';
+          editBtn.className = 'btn-accent-outline';
           editBtn.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>編集';
           editBtn.addEventListener('click', function () { startEdit(item); });
 
           const delBtn = document.createElement('button');
           delBtn.type = 'button';
-          delBtn.className = 'btn-danger btn-sm';
+          delBtn.className = 'btn-danger';
           delBtn.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>削除';
           delBtn.addEventListener('click', function () {
             state.deleteConfirmId = item.id;
-            renderItems();
+            renderItemDetail(item);
           });
 
           actions.appendChild(editBtn);
           actions.appendChild(delBtn);
         }
 
-        card.appendChild(actions);
-        return card;
+        main.appendChild(actions);
+        layout.appendChild(main);
+        panel.appendChild(layout);
+        el.detailContent.appendChild(panel);
       }
 
       init();

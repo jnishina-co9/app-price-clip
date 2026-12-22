@@ -12,3 +12,9 @@ appsscript.json
 # 環境変数ファイル（予防除外）
 .env
 .env.*
+
+# 画像収集レポート（商品データ保護のため除外）
+reports/
+*.csv
+__pycache__/
+*.pyc
